@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>自定义切图</title>
+<link rel="stylesheet" href="../../shared/base.css">
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<div class="container">
+
+  <header>
+    <a class="back-link" href="../../../index.html">← 返回工具集</a>
+    <h1>✂️ 自定义切图</h1>
+    <p class="subtitle">框选正方形区域 → 按切片尺寸网格切分 → 批量导出</p>
+  </header>
+
+  <section class="card toolbar">
+    <div class="field">
+      <label>切片数量</label>
+      <select id="gridCount">
+        <option value="8">8 × 8（64 张）</option>
+        <option value="32" selected>32 × 32（1024 张）</option>
+        <option value="128">128 × 128（16384 张）</option>
+      </select>
+    </div>
+
+    <div class="field" style="flex: 1; min-width: 140px;">
+      <label>名称前缀</label>
+      <input type="text" id="namePrefix" value="tile">
+    </div>
+
+    <span class="info" id="selectionInfo">尚未框选</span>
+
+    <button class="secondary" id="clearSelectionBtn" disabled>清除选区</button>
+    <button class="secondary" id="changeImageBtn" disabled>换一张图</button>
+    <button id="generateBtn" disabled>生成切片</button>
+  </section>
+
+  <section class="card">
+    <div class="upload-zone" id="uploadZone">
+      <div class="icon">🖼️</div>
+      <p><strong>拖拽图片到这里</strong> 或 <strong>点击选择文件</strong></p>
+      <p style="font-size: 12px; margin-top: 4px;">支持 PNG / JPG / WebP</p>
+      <input type="file" id="fileInput" accept="image/*" style="display: none;">
+    </div>
+
+    <div id="editor" class="editor hidden">
+      <canvas id="canvas"></canvas>
+    </div>
+
+    <p class="editor-hint hidden" id="editorHint">
+      在图片上 <kbd>拖拽</kbd> 创建正方形选区 ·
+      拖动选区内部 <kbd>移动</kbd> ·
+      拖动四角 <kbd>缩放</kbd> ·
+      边长自动对齐到网格数的倍数（保证每张切片为整数像素）
+    </p>
+  </section>
+
+  <section class="card hidden" id="outputCard">
+    <div class="actions" style="margin-top: 0;">
+      <span class="info" id="outputInfo">生成 0 张切片</span>
+      <button class="secondary" id="zipBtn">📦 全部下载 ZIP</button>
+      <button id="folderBtn">📂 保存到文件夹</button>
+    </div>
+    <div class="output-grid" id="outputGrid"></div>
+  </section>
+
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script type="module" src="./main.js"></script>
+</body>
+</html>

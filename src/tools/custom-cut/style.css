@@ -1,0 +1,32 @@
+/* 自定义切图工具专属样式 */
+
+.editor {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 12px;
+  background:
+    linear-gradient(45deg, #eee 25%, transparent 25%, transparent 75%, #eee 75%, #eee),
+    linear-gradient(45deg, #eee 25%, white 25%, white 75%, #eee 75%, #eee);
+  background-size: 16px 16px;
+  background-position: 0 0, 8px 8px;
+  border-radius: 8px;
+  overflow: auto;
+  /* 编辑区高度跟随内部 canvas 大小变化，但不会超出视口 */
+  max-height: calc(100vh - 320px);
+  min-height: 200px;
+}
+
+#canvas {
+  display: block;
+  cursor: crosshair;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.editor-hint {
+  margin-top: 12px;
+  font-size: 13px;
+  color: var(--text-muted);
+  line-height: 1.8;
+}

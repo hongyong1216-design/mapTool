@@ -1,341 +1,3 @@
-<!DOCTYPE html>
-<html lang="zh-CN">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>瓦片图生成器</title>
-<style>
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-
-  :root {
-    --primary: #2563eb;
-    --primary-hover: #1d4ed8;
-    --bg: #f8fafc;
-    --card: #ffffff;
-    --border: #e2e8f0;
-    --text: #1e293b;
-    --text-muted: #64748b;
-    --danger: #ef4444;
-    --danger-hover: #dc2626;
-  }
-
-  html, body {
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
-    background: var(--bg);
-    color: var(--text);
-    line-height: 1.5;
-  }
-
-  body { padding: 24px; }
-
-  .container { max-width: 1280px; margin: 0 auto; }
-
-  header { margin-bottom: 24px; }
-  h1 { font-size: 24px; font-weight: 600; }
-  .subtitle { color: var(--text-muted); font-size: 14px; margin-top: 4px; }
-
-  .card {
-    background: var(--card);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 20px;
-    margin-bottom: 20px;
-  }
-
-  .toolbar {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 16px;
-    align-items: flex-end;
-  }
-
-  .field { display: flex; flex-direction: column; gap: 4px; }
-  .field label { font-size: 12px; color: var(--text-muted); font-weight: 500; }
-  .field select, .field input {
-    padding: 8px 12px;
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    font-size: 14px;
-    background: white;
-    min-width: 80px;
-    font-family: inherit;
-  }
-  .field input[type="number"] { width: 80px; }
-  .field input:focus, .field select:focus {
-    outline: none;
-    border-color: var(--primary);
-    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
-  }
-
-  button {
-    padding: 8px 16px;
-    border: none;
-    border-radius: 6px;
-    background: var(--primary);
-    color: white;
-    font-size: 14px;
-    font-weight: 500;
-    cursor: pointer;
-    transition: background 0.15s;
-    font-family: inherit;
-  }
-  button:hover { background: var(--primary-hover); }
-  button.secondary {
-    background: white;
-    color: var(--text);
-    border: 1px solid var(--border);
-  }
-  button.secondary:hover { background: var(--bg); }
-  button:disabled { opacity: 0.5; cursor: not-allowed; }
-
-  .upload-zone {
-    border: 2px dashed var(--border);
-    border-radius: 8px;
-    padding: 60px 24px;
-    text-align: center;
-    cursor: pointer;
-    transition: all 0.15s;
-    background: var(--bg);
-  }
-  .upload-zone:hover, .upload-zone.dragging {
-    border-color: var(--primary);
-    background: #eff6ff;
-  }
-  .upload-zone .icon { font-size: 48px; }
-  .upload-zone p { color: var(--text-muted); margin-top: 8px; }
-
-  .preview-wrapper {
-    position: relative;
-    display: inline-block;
-    max-width: 100%;
-    line-height: 0;
-  }
-  .preview-img {
-    display: block;
-    max-width: 100%;
-    max-height: 600px;
-    background:
-      linear-gradient(45deg, #ddd 25%, transparent 25%, transparent 75%, #ddd 75%, #ddd),
-      linear-gradient(45deg, #ddd 25%, white 25%, white 75%, #ddd 75%, #ddd);
-    background-size: 16px 16px;
-    background-position: 0 0, 8px 8px;
-  }
-  .preview-overlay {
-    position: absolute;
-    top: 0;
-    left: 0;
-    pointer-events: none;
-  }
-  #bboxLayer {
-    position: absolute;
-    top: 0;
-    left: 0;
-    pointer-events: none;
-  }
-  .bbox-label {
-    position: absolute;
-    background: var(--primary);
-    color: white;
-    font-size: 11px;
-    font-weight: 600;
-    padding: 1px 6px;
-    border-radius: 3px;
-    pointer-events: none;
-    transform: translateY(-100%);
-    line-height: 1.4;
-  }
-  .bbox-delete {
-    position: absolute;
-    width: 20px;
-    height: 20px;
-    background: var(--danger);
-    color: white;
-    border-radius: 50%;
-    text-align: center;
-    line-height: 20px;
-    font-size: 14px;
-    font-weight: bold;
-    cursor: pointer;
-    pointer-events: auto;
-    transform: translate(-50%, -50%);
-    user-select: none;
-  }
-  .bbox-delete:hover { background: var(--danger-hover); }
-
-  .actions {
-    display: flex;
-    gap: 12px;
-    margin-top: 16px;
-    align-items: center;
-    flex-wrap: wrap;
-  }
-  .info {
-    color: var(--text-muted);
-    font-size: 14px;
-    margin-right: auto;
-    line-height: 1.5;
-  }
-
-  .output-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-    gap: 16px;
-    margin-top: 16px;
-  }
-  .tile-card {
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    padding: 12px;
-    text-align: center;
-    background: white;
-  }
-  .tile-thumb {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    height: 130px;
-    background:
-      linear-gradient(45deg, #eee 25%, transparent 25%, transparent 75%, #eee 75%, #eee),
-      linear-gradient(45deg, #eee 25%, white 25%, white 75%, #eee 75%, #eee);
-    background-size: 16px 16px;
-    background-position: 0 0, 8px 8px;
-    border-radius: 4px;
-    overflow: hidden;
-  }
-  .tile-thumb img { max-width: 100%; max-height: 100%; image-rendering: pixelated; }
-  .tile-card .name {
-    font-size: 12px;
-    color: var(--text);
-    margin: 8px 0 4px;
-    word-break: break-all;
-  }
-  .tile-card .size { font-size: 11px; color: var(--text-muted); margin-bottom: 8px; }
-  .tile-card button { padding: 4px 12px; font-size: 12px; width: 100%; }
-
-  .hidden { display: none !important; }
-
-  .toast {
-    position: fixed;
-    bottom: 24px;
-    left: 50%;
-    transform: translateX(-50%);
-    background: var(--text);
-    color: white;
-    padding: 12px 20px;
-    border-radius: 6px;
-    font-size: 14px;
-    z-index: 1000;
-    opacity: 0;
-    transition: opacity 0.2s;
-    max-width: 80vw;
-    pointer-events: none;
-  }
-  .toast.show { opacity: 1; }
-</style>
-</head>
-<body>
-<div class="container">
-
-  <header>
-    <h1>瓦片图生成器</h1>
-    <p class="subtitle">拖入图片 → 自动识别瓦片 → 一键导出 PNG / ZIP</p>
-  </header>
-
-  <section class="card toolbar">
-    <div class="field">
-      <label>识别模式</label>
-      <select id="mode">
-        <option value="auto">智能识别</option>
-        <option value="grid">网格切割</option>
-      </select>
-    </div>
-
-    <div class="field grid-only hidden">
-      <label>列数</label>
-      <input type="number" id="cols" value="4" min="1" max="64">
-    </div>
-
-    <div class="field grid-only hidden">
-      <label>行数</label>
-      <input type="number" id="rows" value="4" min="1" max="64">
-    </div>
-
-    <div class="field">
-      <label>输出尺寸</label>
-      <select id="sizePreset">
-        <option value="64,64">64 × 64</option>
-        <option value="128,128" selected>128 × 128</option>
-        <option value="256,256">256 × 256</option>
-        <option value="512,512">512 × 512</option>
-        <option value="custom">自定义</option>
-      </select>
-    </div>
-
-    <div class="field custom-size hidden">
-      <label>宽 × 高</label>
-      <div style="display: flex; gap: 4px; align-items: center;">
-        <input type="number" id="customW" value="128" min="1" max="4096" style="width: 80px;">
-        <span>×</span>
-        <input type="number" id="customH" value="128" min="1" max="4096" style="width: 80px;">
-      </div>
-    </div>
-
-    <div class="field">
-      <label>白底容差</label>
-      <input type="number" id="tolerance" value="30" min="0" max="200">
-    </div>
-
-    <div class="field">
-      <label>边距 (px)</label>
-      <input type="number" id="padding" value="4" min="0" max="64">
-    </div>
-
-    <div class="field" style="flex: 1; min-width: 140px;">
-      <label>名称前缀</label>
-      <input type="text" id="namePrefix" value="sprite">
-    </div>
-  </section>
-
-  <section class="card">
-    <div class="upload-zone" id="uploadZone">
-      <div class="icon">🖼️</div>
-      <p><strong>拖拽图片到这里</strong> 或 <strong>点击选择文件</strong></p>
-      <p style="font-size: 12px; margin-top: 4px;">支持 PNG / JPG / WebP</p>
-      <input type="file" id="fileInput" accept="image/*" style="display: none;">
-    </div>
-
-    <div id="previewArea" class="hidden">
-      <div class="preview-wrapper" id="previewWrapper">
-        <img id="previewImg" class="preview-img" alt="预览">
-        <canvas id="previewOverlay" class="preview-overlay"></canvas>
-        <div id="bboxLayer"></div>
-      </div>
-
-      <div class="actions">
-        <span class="info" id="bboxInfo">识别到 0 个瓦片</span>
-        <button class="secondary" id="reDetectBtn">重新识别</button>
-        <button class="secondary" id="changeImageBtn">换一张图</button>
-        <button id="generateBtn">确认生成</button>
-      </div>
-    </div>
-  </section>
-
-  <section class="card hidden" id="outputCard">
-    <div class="actions" style="margin-top: 0;">
-      <span class="info" id="outputInfo">生成 0 个瓦片</span>
-      <button class="secondary" id="saveZipBtn">📦 全部下载 ZIP</button>
-      <button id="saveFolderBtn">📂 保存到文件夹</button>
-    </div>
-    <div class="output-grid" id="outputGrid"></div>
-  </section>
-
-</div>
-
-<div class="toast" id="toast"></div>
-
-<script>
-'use strict'
-
 // ─── 状态 ──────────────────────────────────────────────
 
 const state = {
@@ -490,7 +152,6 @@ function detectAuto(image, tolerance) {
         continue
       }
 
-      // BFS 找连通区
       const queue = [idx]
       visited[idx] = 1
       let minX = x, minY = y, maxX = x, maxY = y
@@ -506,7 +167,6 @@ function detectAuto(image, tolerance) {
         if (cy < minY) minY = cy
         if (cy > maxY) maxY = cy
 
-        // 4 邻
         if (cx > 0) {
           const ni = cur - 1
           if (!visited[ni]) {
@@ -545,7 +205,6 @@ function detectAuto(image, tolerance) {
     }
   }
 
-  // 合并相邻 bbox（处理精灵内部断开 / 软边缘）
   const mergeThreshold = Math.max(8, Math.min(w, h) / 50)
   return sortBboxes(mergeBboxes(bboxes, mergeThreshold))
 }
@@ -577,7 +236,6 @@ function mergeBboxes(bboxes, threshold) {
 
 function sortBboxes(bboxes) {
   if (bboxes.length === 0) return bboxes
-  // 按行分组（相对中心 y 接近的归同一行），行内按 x 升序
   const avgH = bboxes.reduce((s, b) => s + b.h, 0) / bboxes.length
   const rowGap = avgH * 0.5
   return bboxes.slice().sort((a, b) => {
@@ -852,11 +510,11 @@ async function buildZip(files) {
     const header = new Uint8Array(30 + nameBytes.length)
     const dv = new DataView(header.buffer)
     dv.setUint32(0, 0x04034b50, true)
-    dv.setUint16(4, 0x14, true)        // version needed
-    dv.setUint16(6, 0x0800, true)      // gp flag: UTF-8 filename
-    dv.setUint16(8, 0, true)           // compression: 0 = stored
-    dv.setUint16(10, 0, true)          // mod time
-    dv.setUint16(12, 0x21, true)       // mod date (2046-01-01)
+    dv.setUint16(4, 0x14, true)
+    dv.setUint16(6, 0x0800, true)
+    dv.setUint16(8, 0, true)
+    dv.setUint16(10, 0, true)
+    dv.setUint16(12, 0x21, true)
     dv.setUint32(14, crc, true)
     dv.setUint32(18, data.length, true)
     dv.setUint32(22, data.length, true)
@@ -1029,7 +687,6 @@ function setupUI() {
     if (file && file.type.startsWith('image/')) loadImageFile(file)
   })
 
-  // 全局拖拽（任意位置都能放图）
   document.body.addEventListener('dragover', e => e.preventDefault())
   document.body.addEventListener('drop', e => {
     e.preventDefault()
@@ -1073,6 +730,3 @@ function setupUI() {
 
 setupUI()
 $('generateBtn').disabled = true
-</script>
-</body>
-</html>
