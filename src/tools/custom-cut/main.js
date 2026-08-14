@@ -210,7 +210,7 @@ function onMouseMove(e) {
 function onMouseUp() {
   if (state.dragMode === 'create') {
     // 太小的框丢弃
-    if (!state.selection || state.selection.size < state.gridCount) {
+    if (!state.selection || state.selection.size < 1) {
       state.selection = null
     }
   }
@@ -232,11 +232,9 @@ function updateCreate(imgX, imgY) {
   const maxX = dx >= 0 ? state.imageW - sx : sx
   const maxY = dy >= 0 ? state.imageH - sy : sy
   size = Math.min(size, Math.min(maxX, maxY))
+  size = Math.floor(size)
 
-  // 捕捉到网格数的倍数（保证每张切片是整数像素）
-  size = snapDown(size, state.gridCount)
-
-  if (size < state.gridCount) {
+  if (size < 1) {
     state.selection = { x: sx, y: sy, size: 0 }
     return
   }
@@ -279,8 +277,7 @@ function updateResize(imgX, imgY) {
     case 'se': maxSize = Math.min(state.imageW - fx, state.imageH - fy); break
   }
   size = Math.min(size, maxSize)
-  size = snapDown(size, state.gridCount)
-  if (size < state.gridCount) size = state.gridCount
+  size = Math.max(1, Math.floor(size))
 
   let x, y
   switch (handle) {
@@ -309,32 +306,19 @@ function updateSelectionInfo() {
   const sel = state.selection
   const n = state.gridCount
   const tilePx = sel.size / n
-  info.textContent = `选区 ${sel.size}×${sel.size}px → 切成 ${n}×${n} = ${n * n} 张，每张 ${tilePx}×${tilePx}px`
+  const tileStr = Number.isInteger(tilePx) ? `${tilePx}` : tilePx.toFixed(2)
+  const dstPx = Math.round(tilePx)
+  const tileLabel = Number.isInteger(tilePx) ? `${tilePx}×${tilePx}` : `${tileStr}×${tileStr}（导出 ${dstPx}×${dstPx}）`
+  info.textContent = `选区 ${sel.size}×${sel.size}px → 切成 ${n}×${n} = ${n * n} 张，每张 ${tileLabel}px`
   genBtn.disabled = false
   clearBtn.disabled = false
 }
 
-// ─── 网格数切换：把选区边长重 snap 到新 gridCount 的倍数 ──
+// ─── 网格数切换 ────────────────────────────────────────
 
 function onGridCountChange() {
   state.gridCount = parseInt($('gridCount').value)
-  if (state.selection && state.selection.size > 0) {
-    const sel = state.selection
-    let size = snapNearest(sel.size, state.gridCount)
-    if (size < state.gridCount) size = state.gridCount
-
-    // 保证不超出图片
-    const maxFromX = state.imageW - sel.x
-    const maxFromY = state.imageH - sel.y
-    const maxSize = snapDown(Math.min(maxFromX, maxFromY), state.gridCount)
-    size = Math.min(size, maxSize)
-    if (size < state.gridCount) {
-      state.selection = null
-    } else {
-      state.selection.size = size
-    }
-    render()
-  }
+  render()
   updateSelectionInfo()
 }
 
@@ -407,7 +391,8 @@ async function generate() {
 
   const sel = state.selection
   const n = state.gridCount
-  const tile = sel.size / n
+  const tileSrc = sel.size / n            // 源图采样尺寸（可能为小数）
+  const tileDst = Math.max(1, Math.round(tileSrc))  // 导出画布尺寸（整数像素）
   const prefix = ($('namePrefix').value || 'tile').trim()
   const total = n * n
 
@@ -422,20 +407,20 @@ async function generate() {
   for (let row = 0; row < n; row++) {
     for (let col = 0; col < n; col++) {
       const c = document.createElement('canvas')
-      c.width = tile
-      c.height = tile
+      c.width = tileDst
+      c.height = tileDst
       const ctx = c.getContext('2d')
       ctx.imageSmoothingEnabled = false
       ctx.drawImage(
         state.image,
-        sel.x + col * tile, sel.y + row * tile, tile, tile,
-        0, 0, tile, tile
+        sel.x + col * tileSrc, sel.y + row * tileSrc, tileSrc, tileSrc,
+        0, 0, tileDst, tileDst
       )
 
       const blob = await new Promise(r => c.toBlob(r, 'image/png'))
       const url = URL.createObjectURL(blob)
       const name = `${prefix}_${row}_${col}.png`
-      outputs.push({ name, blob, url, w: tile, h: tile })
+      outputs.push({ name, blob, url, w: tileDst, h: tileDst })
 
       i++
       btn.textContent = `处理中 ${i}/${total}…`
